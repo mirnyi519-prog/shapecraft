@@ -215,6 +215,94 @@ export function parseTitleEdition(html: string): string {
   return /ред\.\s*от\s*(\d{2}\.\d{2}\.\d{4})/.exec(title)?.[1] ?? "";
 }
 
+/** Первая страница содержания (сам приказ / постановление) — там «Список изменяющих документов». */
+export function parseDocumentLeadUrl(html: string, origin = "https://www.consultant.ru"): string | null {
+  const id = /\/document\/(cons_doc_LAW_\d+)\//.exec(html)?.[1];
+  if (!id) {
+    return null;
+  }
+  const href = new RegExp(`href="(/document/${id}/[0-9a-f]+/)"`, "i").exec(html)?.[1];
+  return href ? `${origin}${href}` : null;
+}
+
+export type AmendingAct = { date: string; number: string; url: string };
+
+/** Ссылки из блока «Список изменяющих документов»: дата, номер и URL акта. */
+export function parseAmendingActs(html: string, origin = "https://www.consultant.ru"): AmendingAct[] {
+  const from = html.search(/Список изменяющих документов/i);
+  const block = from >= 0 ? html.slice(from, from + 12_000) : html;
+  const seen = new Set<string>();
+  const acts: AmendingAct[] = [];
+  const re =
+    /от\s+(\d{2}\.\d{2}\.\d{4})\s*<a[^>]+href="(\/document\/cons_doc_LAW_\d+\/[^"#]*)[^"]*"[^>]*>\s*N\s*([\d-]+)\s*<\/a>/gi;
+  for (const match of block.matchAll(re)) {
+    const key = `${match[1]}|${match[3]}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    acts.push({ date: match[1], number: match[3], url: `${origin}${match[2]}` });
+  }
+  return acts;
+}
+
+/** Ссылка на приложение «Изменения, которые вносятся…» у изменяющего акта. */
+export function parseAmendingAppendixUrl(html: string, origin = "https://www.consultant.ru"): string | null {
+  const match =
+    /<a[^>]+href="(\/document\/cons_doc_LAW_\d+\/[0-9a-f]+\/)"[^>]*>[^<]*Изменени[^<]*<\/a>/i.exec(html) ??
+    /href="(\/document\/cons_doc_LAW_\d+\/[0-9a-f]+\/)"[^>]*>\s*Приложение\.[^<]*Изменени/i.exec(html);
+  return match ? `${origin}${match[1]}` : null;
+}
+
+const CHANGE_MAX = 360;
+
+/** Длинную правку режем с двух сторон: начало (какой пункт) и хвост (часто новая норма). */
+function clipChange(value: string): string {
+  const text = value.replace(/\s+/g, " ").replace(/\s+:/g, ":").trim();
+  if (text.length <= CHANGE_MAX) {
+    return text;
+  }
+  const head = 150;
+  const tail = CHANGE_MAX - head - 1;
+  return `${text.slice(0, head).trimEnd()}…${text.slice(-tail).trimStart()}`;
+}
+
+/**
+ * Текст приложения к изменяющему приказу/постановлению: основание и пункты «1. В пункте …».
+ * inForce — если в тексте прямо указана дата вступления в силу.
+ */
+export function parseAmendingChanges(html: string): { basis: string; changes: string[]; inForce: string | null } {
+  const title = htmlToText(/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "").replace(/\s+/g, " ");
+  const text = contentText(html).replace(/\s+/g, " ").trim();
+  const crumb =
+    />(Приказ|Постановление)\s([^<]{0,120}?от\s+\d{2}\.\d{2}\.\d{4}\s+N\s*[\d-]+)/i.exec(html);
+  const basisFromCrumb = crumb ? `${crumb[1]} ${crumb[2]}`.replace(/\s+/g, " ").trim() : "";
+  const basis = (basisFromCrumb ||
+    /((?:Приказ|Постановление)\s[^.]{5,160}?от\s+\d{2}\.\d{2}\.\d{4}\s+N\s*[\d-]+)/i.exec(`${title} ${text}`)?.[1] ||
+    "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const bodyStart = text.search(/\d+\.\s+В\s+/i);
+  const body = bodyStart >= 0 ? text.slice(bodyStart) : text;
+  const changes: string[] = [];
+  for (const chunk of body.split(/(?=\d+\.\s+В\s+)/i)) {
+    const item = chunk
+      .replace(/^\d+\.\s*/, "")
+      .replace(/\s*Открыть полный текст документа.*$/i, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (item.length < 12 || !/^В\s+/i.test(item)) {
+      continue;
+    }
+    changes.push(clipChange(item));
+    if (changes.length >= 12) {
+      break;
+    }
+  }
+  const inForce = /вступ\S*\s+в\s+силу\s+(?:с\s+)?(\d{2}\.\d{2}\.\d{4})/i.exec(`${title} ${text}`)?.[1] ?? null;
+  return { basis, changes, inForce };
+}
+
 /** Текст статьи без шапки кодекса и все поправки «в ред. Федерального закона от …». */
 export function parseArticle(html: string): { text: string; amendments: LawAmendment[] } {
   const raw = contentText(html);

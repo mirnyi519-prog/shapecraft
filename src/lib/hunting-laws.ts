@@ -5,7 +5,11 @@ import { escapeHtml } from "@/lib/hunting-format";
 import {
   LAW_GROUPS,
   LAW_WATCH,
+  parseAmendingActs,
+  parseAmendingAppendixUrl,
+  parseAmendingChanges,
   parseArticle,
+  parseDocumentLeadUrl,
   parseEditionDetail,
   parseEditionList,
   parseTitleEdition,
@@ -69,8 +73,12 @@ async function collectOverview(
       editions.push({ ...edition, basis: previous.basis, changes: previous.changes });
       continue;
     }
-    if (budget.details > 0 && editions.length < DETAILED_EDITIONS) {
-      budget.details -= 1;
+    const isFresh = Boolean(stored && !known.has(edition.url));
+    // Новые редакции — всегда с подробностями; старые без деталей — по бюджету.
+    if (isFresh || (budget.details > 0 && editions.length < DETAILED_EDITIONS)) {
+      if (!isFresh) {
+        budget.details -= 1;
+      }
       await pause();
       try {
         editions.push({ ...edition, ...parseEditionDetail(await fetchHtml(edition.url)) });
@@ -81,25 +89,104 @@ async function collectOverview(
     }
     editions.push(edition);
   }
-  const fresh = stored ? editions.filter((edition) => !known.has(edition.url)) : [];
+  // Новые URL и те, у которых впервые появились пункты «что изменилось» (дочитали детали).
+  const fresh = stored
+    ? [
+        ...new Map(
+          editions
+            .filter((edition) => {
+              const previous = known.get(edition.url);
+              return !previous || (edition.changes.length > 0 && previous.changes.length === 0);
+            })
+            .map((edition) => [edition.url, edition]),
+        ).values(),
+      ]
+    : [];
   return {
     edition: editions[0].date,
     data: { editions },
-    hash: sha(editions.map((edition) => edition.url).join("\n")),
+    hash: sha(editions.map((edition) => `${edition.url}|${edition.basis}|${edition.changes.join("|")}`).join("\n")),
     fresh: { editions: fresh },
   };
 }
 
-async function collectTitle(watch: LawWatch, stored: { edition: string } | null): Promise<Collected> {
-  const edition = parseTitleEdition(await fetchHtml(watch.url));
+/** У документа без «Обзора изменений» — читаем список изменяющих актов и приложение с правками. */
+async function loadTitleEditionDetails(watch: LawWatch, mainHtml: string, date: string): Promise<LawEdition> {
+  const empty: LawEdition = { date, inForce: null, url: watch.url, basis: "", changes: [] };
+  const leadUrl = parseDocumentLeadUrl(mainHtml) ?? watch.url;
+  const leadHtml = leadUrl === watch.url ? mainHtml : await fetchHtml(leadUrl);
+  const act = parseAmendingActs(leadHtml).find((item) => item.date === date);
+  if (!act) {
+    return empty;
+  }
+  await pause();
+  const actHtml = await fetchHtml(act.url);
+  const appendixUrl = parseAmendingAppendixUrl(actHtml);
+  let details = parseAmendingChanges(actHtml);
+  if (appendixUrl) {
+    await pause();
+    try {
+      const appendix = parseAmendingChanges(await fetchHtml(appendixUrl));
+      details = {
+        basis: appendix.basis || details.basis,
+        changes: appendix.changes.length > 0 ? appendix.changes : details.changes,
+        inForce: appendix.inForce ?? details.inForce,
+      };
+    } catch {
+      // хватит текста самого приказа
+    }
+  }
+  const basis = (details.basis || `Приказ от ${act.date} N ${act.number}`)
+    .replace(/^Приказ\b/i, "Приказом")
+    .replace(/^Постановление\b/i, "Постановлением");
+  return { date, inForce: details.inForce, url: act.url, basis, changes: details.changes };
+}
+
+async function collectTitle(watch: LawWatch, stored: { edition: string; dataJson: string } | null): Promise<Collected> {
+  const mainHtml = await fetchHtml(watch.url);
+  const edition = parseTitleEdition(mainHtml);
   if (!edition) {
     throw new Error("в заголовке нет «ред. от»");
   }
+  const storedData = stored ? parseData(stored.dataJson) : null;
+  const previous = storedData?.editions?.find((item) => item.date === edition) ?? storedData?.editions?.[0];
+  const editionChanged = Boolean(stored && stored.edition !== edition);
+  let detail: LawEdition =
+    previous?.date === edition && (previous.basis || previous.changes.length > 0)
+      ? { ...previous, date: edition }
+      : { date: edition, inForce: null, url: watch.url, basis: "", changes: [] };
+
+  // Новая дата или старая без списка правок — дочитываем изменяющий акт.
+  if (editionChanged || detail.changes.length === 0) {
+    try {
+      if (stored) {
+        await pause();
+      }
+      const loaded = await loadTitleEditionDetails(watch, mainHtml, edition);
+      if (loaded.basis || loaded.changes.length > 0) {
+        detail = loaded;
+      }
+    } catch {
+      // оставим то, что есть — в уведомлении будет хотя бы дата
+    }
+  }
+
+  const editions = [detail, ...(storedData?.editions ?? []).filter((item) => item.date !== edition)].slice(
+    0,
+    EDITIONS_KEPT,
+  );
+  const hadChanges = (previous?.changes.length ?? 0) > 0;
+  const gotDetails = detail.changes.length > 0 && !hadChanges;
   return {
     edition,
-    data: {},
-    hash: sha(edition),
-    fresh: stored && stored.edition !== edition ? { edition } : {},
+    data: { editions },
+    hash: sha(`${edition}\n${detail.url}\n${detail.basis}\n${detail.changes.join("\n")}`),
+    fresh:
+      stored && (editionChanged || gotDetails)
+        ? detail.changes.length > 0 || detail.basis
+          ? { editions: [detail] }
+          : { edition }
+        : {},
   };
 }
 
@@ -151,6 +238,10 @@ async function runCollect(): Promise<LawsCollectResult> {
 
       const dataJson = JSON.stringify(result.data);
       const isChanged = Boolean(stored && stored.hash !== result.hash);
+      const hasFresh =
+        Boolean(result.fresh.editions?.length) ||
+        Boolean(result.fresh.edition) ||
+        result.fresh.amendment !== undefined;
       await prisma.huntingLaw.upsert({
         where: { key: watch.key },
         create: { key: watch.key, edition: result.edition, dataJson, hash: result.hash, changedAt: now, fetchedAt: now },
@@ -162,7 +253,7 @@ async function runCollect(): Promise<LawsCollectResult> {
           ...(isChanged ? { changedAt: now } : {}),
         },
       });
-      if (isChanged) {
+      if (isChanged && hasFresh) {
         changed.push(watch.title);
         await notifyLawChange(watch, result.fresh).catch((error) => console.error("law notify", error));
       }
@@ -208,11 +299,27 @@ export function buildLawChangeHtml(watch: LawWatch, fresh: LawChange): string {
     for (const edition of fresh.editions) {
       lines.push("", `📌 ${editionHeading(edition)}`);
       if (edition.basis) lines.push(`<i>Внесено ${escapeHtml(edition.basis)}</i>`);
-      lines.push(...changesLines(edition.changes));
-      lines.push(`<a href="${escapeHtml(edition.url)}">Что изменилось — сравнение редакций</a>`);
+      if (edition.changes.length > 0) {
+        lines.push("Что изменилось:", ...changesLines(edition.changes));
+      } else {
+        lines.push("Краткого списка правок на КонсультантПлюс нет — смотрите сравнение редакций.");
+      }
+      lines.push(
+        `<a href="${escapeHtml(edition.url)}">${
+          watch.track.kind === "title" ? "Изменяющий акт" : "Что изменилось — сравнение редакций"
+        }</a>`,
+      );
+      if (watch.track.kind === "title") {
+        lines.push(`<a href="${escapeHtml(watch.url)}">Текст документа</a>`);
+      }
     }
   } else if (fresh.edition) {
-    lines.push("", `📌 Новая редакция от ${fresh.edition}`, `<a href="${escapeHtml(watch.url)}">Текст документа</a>`);
+    lines.push(
+      "",
+      `📌 Новая редакция от ${fresh.edition}`,
+      "Список конкретных правок пока не разобран — откройте документ.",
+      `<a href="${escapeHtml(watch.url)}">Текст документа</a>`,
+    );
   } else {
     lines.push("", "📌 Изменился текст статьи");
     if (fresh.amendment) {
@@ -328,9 +435,13 @@ function lawDetailHtml(watch: LawWatch, state: LawState | undefined): string {
   if (recent.length > 0) {
     lines.push("", "🆕 <b>Последние изменения</b>");
     for (const edition of recent) {
-      const short = edition.basis.replace(/^Федеральным законом/, "закон").replace(/^Федеральными законами/, "законы");
+      const short = edition.basis
+        .replace(/^Федеральным законом/, "закон")
+        .replace(/^Федеральными законами/, "законы")
+        .replace(/^актом /, "");
       const basis = edition.basis ? ` — ${escapeHtml(short)}` : "";
       lines.push(`<a href="${escapeHtml(edition.url)}">${edition.inForce ? `с ${edition.inForce}` : `ред. ${edition.date}`}</a>${basis}`);
+      lines.push(...changesLines(edition.changes));
     }
   }
   lines.push(`<a href="${escapeHtml(watch.url)}">Текст на КонсультантПлюс</a>`);
