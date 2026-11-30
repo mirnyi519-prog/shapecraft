@@ -15,8 +15,8 @@ import {
   parseDocumentLeadUrl,
   parseTitleEdition,
 } from "../src/lib/hunting-laws-shared";
-import { fetchHtml } from "../src/lib/hunting";
-import { huntingChannel, sendTelegramMessage } from "../src/lib/telegram";
+import { fetchHtml, huntingChannel } from "../src/lib/hunting";
+import { sendTelegramMessage } from "../src/lib/telegram";
 
 const key = process.argv[2] ?? "pravila-477";
 const watch = LAW_WATCH.find((item) => item.key === key);

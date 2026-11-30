@@ -4,7 +4,9 @@ import { escapeHtml } from "@/lib/hunting-format";
 import { type TelegramUser, userName } from "@/lib/hunting-gathering";
 import { htmlToText } from "@/lib/hunting-shared";
 import { callTelegramApi, getTelegramChannelConfig, huntingExtraChatIds, telegramPost } from "@/lib/telegram";
-import { formatMoscow } from "@/lib/timezone";
+import { isMushroomSeason } from "@/lib/hunting-weather";
+import { ymdKey } from "@/lib/hunting-shared";
+import { formatMoscow, moscowYmd } from "@/lib/timezone";
 
 type Source =
   | { id: string; label: string; kind: "tg"; channel: string; regional?: boolean }
@@ -1467,7 +1469,11 @@ export async function weeklyNewsLines(now = new Date()): Promise<string[]> {
   const lines: string[] = [];
   const hunters = rows.filter((row) => row.source === "hunter");
   const news = rows.filter((row) => row.source !== "hunter");
+  const ymd = moscowYmd(now);
+  const todayKey = ymdKey(ymd.year, ymd.month, ymd.day);
   for (const rubric of RUBRICS) {
+    // Вне июня–октября сами про грибы не пишем — только если человек спросит.
+    if (rubric.id === "mushroom" && !isMushroomSeason(todayKey)) continue;
     const items = news.filter((row) => rubricList(row.rubrics || rubricsOf(row.text).join(","))[0] === rubric.id);
     if (items.length === 0) continue;
     lines.push("", `${rubric.emoji} <b>${rubric.label}</b> (${items.length})`);

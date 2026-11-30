@@ -287,12 +287,20 @@ function round1(value: number): string {
 }
 
 /**
- * Грибы: после тёплого дождя грибы выходят через 5–14 дней при почве примерно +8…+22 °C.
- * Это ориентир по погоде, а не гарантия.
+ * Основной грибной сезон в Шатуре / Подмосковье — июнь–октябрь.
+ * Вне этих месяцев бот сам про грибы не пишет (ни в /pogoda, ни в итогах недели).
+ */
+export function isMushroomSeason(dayKey: string): boolean {
+  const month = Number(dayKey.slice(5, 7));
+  return month >= 6 && month <= 10;
+}
+
+/**
+ * Грибы: после тёплого дождя выходят через 5–14 дней при почве примерно +8…+22 °C.
+ * Это ориентир по погоде, а не гарантия. Вне сезона — null (не светить без спроса).
  */
 export function mushroomOutlook(signals: SeasonSignals, postsThisWeek = 0): string | null {
-  const month = Number(signals.today.slice(5, 7));
-  if (month < 5 || month > 11) {
+  if (!isMushroomSeason(signals.today)) {
     return null;
   }
   const past = signals.days.filter((day) => day.date <= signals.today);
@@ -308,7 +316,7 @@ export function mushroomOutlook(signals: SeasonSignals, postsThisWeek = 0): stri
   const facts = `дождей 5–14 дней назад — ${round1(rain)} мм, почва ${soil != null ? `${soil > 0 ? "+" : ""}${round1(soil)} °C` : "—"}`;
 
   if (soil != null && (soil < 3 || (frost <= -4 && soil < 5))) {
-    return `🍄 Грибы: сезон, скорее всего, закончился — холодно (${facts}).${news}`;
+    return `🍄 Грибы: похоже, уже поздно — холодно (${facts}).${news}`;
   }
   if (soil != null && rain >= 20 && soil >= 8 && soil <= 22) {
     return `🍄 Грибы: хорошие шансы (${facts}).${news}`;
@@ -319,6 +327,22 @@ export function mushroomOutlook(signals: SeasonSignals, postsThisWeek = 0): stri
   }
   const why = rain < 10 ? "сухо" : soil != null && soil > 24 ? "жарко" : "почва холодная";
   return `🍄 Грибы: шансов мало — ${why} (${facts}).${news}`;
+}
+
+/** Когда человек сам спросил про грибы — в сезон даём расклад, вне сезона честно и по-дружески. */
+export function mushroomAskedReply(signals: SeasonSignals | null, postsThisWeek = 0): string {
+  if (!signals) {
+    return "🍄 Сейчас по погоде не подскажу — данные недоступны. Загляните в /pogoda чуть позже.";
+  }
+  if (!isMushroomSeason(signals.today)) {
+    return [
+      "🍄 Основной грибной сезон в Шатуре уже закончился.",
+      "С ноября по май корзину лучше не ждать — шансов совсем мало.",
+      "Снова начнём подсказывать по погоде и новостям с июня по октябрь.",
+      "А пока — охота, лыжи или тёплый чай 🙂",
+    ].join("\n");
+  }
+  return mushroomOutlook(signals, postsThisWeek) ?? "🍄 По погоде сейчас шансов мало — но сезон ещё идёт, следите за дождями.";
 }
 
 const FIRE_CLASSES = [

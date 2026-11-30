@@ -20,6 +20,7 @@ import {
   fetchSeasonSignals,
   fireDanger,
   fireDangerLine,
+  mushroomAskedReply,
   seasonLines,
   stormWarnings,
   stormWarningsHtml,
@@ -202,7 +203,7 @@ function helpText(): string {
     "/ceny — цены путёвок (/ceny sobaka, /ceny vznos, /ceny gost)",
     "/kontakty — адрес и егеря Шатурского хозяйства",
     "/patron — какой патрон брать сейчас (/patron utka — по сезонам)",
-    "/pogoda — погода, ветер, восход и закат на 3 дня, грибы и пожароопасность",
+    "/pogoda — погода, ветер, восход и закат на 3 дня (летом и осенью — ещё про грибы)",
     "/sbor кабан 26.10 — собрать людей на охоту (в группе)",
     "/dokument роха 15.03.2027 — напомню о сроке документа (в личке), список — /dokumenty",
     "/vnimanie шипы на площадке у … — предупредить все охотничьи чаты (можно фото с подписью)",
@@ -715,7 +716,7 @@ const CHAT_TOOLS: ChatTool[] = [
   {
     name: "pogoda",
     description:
-      "Погода в Шатуре: без даты — на 3 дня (с грибами и пожароопасностью), с датой — на этот день (прогноз есть до 16 дней вперёд)",
+      "Погода в Шатуре: без даты — на 3 дня (пожароопасность; летом и осенью ещё про грибы), с датой — на этот день (прогноз есть до 16 дней вперёд)",
     parameters: {
       type: "object",
       properties: { data: { type: "string", description: "Дата в формате YYYY-MM-DD; пусто — ближайшие 3 дня" } },
@@ -754,8 +755,15 @@ const CHAT_TOOLS: ChatTool[] = [
     run: async ({ tema }) => plainText((await buildLawsReply(String(tema ?? "zakony"))) ?? "Такой темы нет."),
   },
   {
+    name: "griby",
+    description:
+      "Спросить про грибы в Шатуре: в сезон (июнь–октябрь) — шансы по погоде, вне сезона — честно, что грибной сезон закончился",
+    parameters: noArgs,
+    run: async () => mushroomsReply(),
+  },
+  {
     name: "novosti",
-    description: "Новости и происшествия за неделю: звери, браконьеры, погода, пожары, грибы",
+    description: "Новости и происшествия за неделю: звери, браконьеры, погода, пожары; грибы — если были новости",
     parameters: noArgs,
     run: async () => plainText((await weeklyNewsLines()).join("\n")),
   },
@@ -844,6 +852,9 @@ function commandTopic(command: string): BotTopic {
 }
 
 function textTopic(text: string): BotTopic {
+  if (MUSHROOM_ASK.test(text)) {
+    return { section: "Погода", topic: "griby", title: "Грибы" };
+  }
   if (/патрон|дроб|картеч/i.test(text)) {
     return { section: "Патроны", topic: "patron_text", title: "Патроны — вопрос текстом" };
   }
@@ -862,8 +873,21 @@ function isHuntingChat(chat: TelegramChat): boolean {
   return ids.includes(String(chat.id)) || (chat.username != null && ids.includes(`@${chat.username}`));
 }
 
+const MUSHROOM_ASK = /(?<![а-яё])гриб(?!ок|к[аеиу]|ков)|тих[ао][йя]\s+охот|пошл[иа]\s+ли\s+гриб/i;
+
+async function mushroomsReply(): Promise<string> {
+  const [signals, posts] = await Promise.all([
+    fetchSeasonSignals().catch(() => null),
+    weeklyMushroomPosts().catch(() => 0),
+  ]);
+  return mushroomAskedReply(signals, posts);
+}
+
 /** Ответ по ключевым словам — когда GigaChat не подключён или не ответил. */
 async function keywordReply(text: string): Promise<{ reply: string | null; html: boolean }> {
+  if (MUSHROOM_ASK.test(text)) {
+    return { reply: await mushroomsReply(), html: false };
+  }
   if (/патрон|дроб|картеч/i.test(text)) {
     return {
       reply: ammoText(text.replace(/патрон\S*|дроб\S*|картеч\S*/gi, " "), (await getHuntingOverview()).today),
@@ -1033,6 +1057,26 @@ export async function handleHuntingUpdate(update: TelegramUpdate): Promise<void>
         (text.toLowerCase().includes(`@${username}`) ||
           message?.reply_to_message?.from?.username?.toLowerCase() === username));
     const question = username ? text.replace(new RegExp(`@${username}\\b`, "gi"), "").trim() : text;
+    if (addressed && message?.from && MUSHROOM_ASK.test(question)) {
+      eventId = await logBotUsage({
+        from: message.from,
+        chat,
+        topic: { section: "Погода", topic: "griby", title: "Грибы" },
+        text: question,
+      });
+      const mushrooms = await mushroomsReply();
+      await send(mushrooms);
+      if (huntingChatEnabled()) {
+        await rememberHuntingChat({
+          chatId: String(chat.id),
+          userId: String(message.from.id),
+          name: userName(message.from),
+          text: question,
+          reply: mushrooms,
+        }).catch((error) => console.error("hunting chat memory", error));
+      }
+      return;
+    }
     const planSpecies = addressed && message?.from ? findSpeciesByText(question) : undefined;
     const today = planSpecies ? (await getHuntingOverview()).today : "";
     const planDay = planSpecies ? huntDayInText(question, today) : null;
