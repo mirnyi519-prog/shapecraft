@@ -22,7 +22,7 @@ import {
   storefrontCtaLabel,
 } from "@/lib/catalog-product";
 import { hasListPrice } from "@/lib/pricing";
-import { hasProductSpecs } from "@/lib/product-specs";
+import { formatDimensions, hasProductSpecs } from "@/lib/product-specs";
 
 export type { CatalogProduct };
 
@@ -110,6 +110,7 @@ function ProductCard({
   onSelect: (product: CatalogProduct) => void;
 }) {
   const cardPriced = hasListPrice(product.listPrice);
+  const dimensions = formatDimensions(product);
 
   return (
     <button
@@ -160,6 +161,11 @@ function ProductCard({
           >
             {product.name}
           </h2>
+          {dimensions ? (
+            <p className={`text-[var(--muted)] ${compact ? "text-xs" : "text-sm"}`}>
+              {dimensions}
+            </p>
+          ) : null}
           {!compact && product.categories.length > 0 ? (
             <p className="truncate text-xs text-[var(--muted)]">
               {product.categories.map((category) => category.name).join(" · ")}
