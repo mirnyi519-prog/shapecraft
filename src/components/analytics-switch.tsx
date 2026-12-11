@@ -4,7 +4,6 @@ import { chromeTab } from "@/components/ui";
 const TABS = [
   { id: "visits", href: "/visits", label: "Посещения" },
   { id: "views", href: "/views", label: "Просмотры" },
-  { id: "filament", href: "/filament", label: "Филамент" },
 ] as const;
 
 export function AnalyticsSwitch({

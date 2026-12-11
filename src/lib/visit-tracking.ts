@@ -65,7 +65,6 @@ export function isTrackableVisitPath(pathname: string): boolean {
     "/users",
     "/visits",
     "/views",
-    "/filament",
     "/other",
     "/feedback",
     "/world",

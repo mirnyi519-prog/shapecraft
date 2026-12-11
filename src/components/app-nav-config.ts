@@ -26,7 +26,6 @@ export type NavIconName =
   | "ammo"
   | "documents"
   | "bot-stats"
-  | "basket-prices"
   | "news";
 
 export type AppNavItem = {
@@ -147,11 +146,6 @@ export function getAppNavItems(admin: boolean): AppNavItem[] {
         { href: "/other/laws", label: "Закон", icon: "law" },
         { href: "/other/documents", label: "Документы", icon: "documents" },
         { href: "/other/bot-stats", label: "Боты · аналитика", icon: "bot-stats" },
-        {
-          href: "/other/basket-prices",
-          label: "Корзина · цены",
-          icon: "basket-prices",
-        },
       ],
     });
   }
@@ -213,10 +207,7 @@ export function isNavGroupActive(
   }
   if (
     item.href === "/visits" &&
-    (pathname === "/visits" ||
-      pathname === "/views" ||
-      pathname.startsWith("/views/") ||
-      pathname === "/filament")
+    (pathname === "/visits" || pathname === "/views" || pathname.startsWith("/views/"))
   ) {
     return true;
   }
