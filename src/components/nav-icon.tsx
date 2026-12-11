@@ -211,6 +211,16 @@ const iconPaths: Record<NavIconName, ReactNode> = {
       <path d="M17 16v-7" />
     </>
   ),
+  "basket-prices": (
+    <>
+      <path d="M6 6h15l-1.5 9h-12z" />
+      <path d="M6 6 5 3H2" />
+      <circle cx="9" cy="20" r="1" />
+      <circle cx="18" cy="20" r="1" />
+      <path d="M10 10h6" />
+      <path d="M11 13h4" />
+    </>
+  ),
   news: (
     <>
       <path d="M5 5h11v14H6a1 1 0 0 1-1-1z" />

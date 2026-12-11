@@ -42,6 +42,11 @@ yarn-error.log*
 /public/uploads/*
 !/public/uploads/.gitkeep
 
+# Корзина · цены: runtime-данные и cookie Пятёрочки
+/data/basket/
+/data/pyaterochka-cookies.json
+pyaterochka-cookies.json
+
 # vercel
 .vercel
 
