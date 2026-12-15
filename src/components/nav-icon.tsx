@@ -114,6 +114,11 @@ const iconPaths: Record<NavIconName, ReactNode> = {
       <path d="M8 13h5" />
     </>
   ),
+  reviews: (
+    <>
+      <path d="m12 3 2.2 4.5 5 .7-3.6 3.5.9 5L12 14.8 7.5 16.7l.9-5L4.8 8.2l5-.7Z" />
+    </>
+  ),
   security: (
     <>
       <path d="M12 3 20 7v6c0 4.5-3.5 7.5-8 8-4.5-.5-8-3.5-8-8V7l8-4Z" />

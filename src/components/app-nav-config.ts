@@ -13,6 +13,7 @@ export type NavIconName =
   | "visits"
   | "views"
   | "feedback"
+  | "reviews"
   | "print"
   | "security"
   | "display"
@@ -130,6 +131,7 @@ export function getAppNavItems(admin: boolean): AppNavItem[] {
         { href: "/users", label: "Пользователи", icon: "users" },
         { href: "/visits", label: "Аналитика", icon: "visits" },
         { href: "/feedback", label: "Обратная связь", icon: "feedback" },
+        { href: "/reviews", label: "Отзывы", icon: "reviews" },
         { href: "/packaging", label: "Упаковка", icon: "packaging" },
         { href: "/settings/security", label: "Безопасность", icon: "security" },
         { href: "/settings/orders", label: "Режим заказов", icon: "orders" },

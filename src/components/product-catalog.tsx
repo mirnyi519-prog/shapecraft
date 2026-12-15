@@ -8,7 +8,9 @@ import { FeedbackModal } from "@/components/feedback-modal";
 import { ModalCloseButton } from "@/components/modal-close-button";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductPhoto } from "@/components/product-photo";
+import { ProductReviews } from "@/components/product-reviews";
 import { ProductSpecsBlock } from "@/components/product-specs-block";
+import { ReviewModal } from "@/components/review-modal";
 import { Badge, Button, Card, chromeTab } from "@/components/ui";
 import { useScrollLock } from "@/hooks/use-scroll-lock";
 import { formatRub } from "@/lib/calculations";
@@ -251,13 +253,17 @@ export function ProductCatalog({
   const router = useRouter();
   const [selected, setSelected] = useState<CatalogProduct | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewsRefreshKey, setReviewsRefreshKey] = useState(0);
   const [buyOpen, setBuyOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [sort, setSort] = useState<CatalogSort>("default");
   const [linkCopied, setLinkCopied] = useState(false);
 
-  useScrollLock(Boolean(selected) || buyOpen || printOpen || feedbackOpen);
+  useScrollLock(
+    Boolean(selected) || buyOpen || printOpen || feedbackOpen || reviewOpen,
+  );
 
   useEffect(() => {
     if (!selected) {
@@ -275,6 +281,7 @@ export function ProductCatalog({
 
   function openProduct(product: CatalogProduct) {
     setFeedbackOpen(false);
+    setReviewOpen(false);
     setBuyOpen(false);
     setPrintOpen(false);
     setLinkCopied(false);
@@ -284,6 +291,7 @@ export function ProductCatalog({
 
   function closeProduct() {
     setFeedbackOpen(false);
+    setReviewOpen(false);
     setBuyOpen(false);
     setPrintOpen(false);
     setLinkCopied(false);
@@ -340,14 +348,20 @@ export function ProductCatalog({
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !feedbackOpen && !buyOpen && !printOpen) {
+      if (
+        event.key === "Escape" &&
+        !feedbackOpen &&
+        !reviewOpen &&
+        !buyOpen &&
+        !printOpen
+      ) {
         closeProduct();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, feedbackOpen, buyOpen, printOpen]);
+  }, [selected, feedbackOpen, reviewOpen, buyOpen, printOpen]);
 
   useEffect(() => {
     if (!selected) {
@@ -582,6 +596,12 @@ export function ProductCatalog({
                     <ProductSpecsBlock product={selected} />
                   </div>
                 ) : null}
+
+                <ProductReviews
+                  productId={selected.id}
+                  refreshKey={reviewsRefreshKey}
+                  onWrite={() => setReviewOpen(true)}
+                />
               </div>
 
               <div className="shrink-0 space-y-2 border-t border-[var(--border)] bg-white/95 p-4 backdrop-blur">
@@ -628,6 +648,16 @@ export function ProductCatalog({
         productId={selected?.id}
         productName={selected?.name}
       />
+
+      {selected ? (
+        <ReviewModal
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          productId={selected.id}
+          productName={selected.name}
+          onSubmitted={() => setReviewsRefreshKey((value) => value + 1)}
+        />
+      ) : null}
 
       <PrintOrderModal
         open={printOpen}

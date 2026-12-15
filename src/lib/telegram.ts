@@ -636,6 +636,44 @@ export function notifyTelegramFeedback(input: {
   );
 }
 
+export function notifyTelegramReview(input: {
+  rating: number;
+  comment?: string | null;
+  name?: string | null;
+  contact?: string | null;
+  productName: string;
+  ipAddress?: string | null;
+}) {
+  const siteUrl = getPublicSiteUrl();
+  const stars = "★".repeat(Math.min(5, Math.max(1, input.rating)));
+  const text = (input.comment ?? "").trim();
+  const preview = text
+    ? text.length > 500
+      ? `${text.slice(0, 497).trimEnd()}…`
+      : text
+    : "(без текста)";
+
+  fireAndForget(
+    sendTelegramMessage(
+      [
+        "⭐ Новый отзыв на товар",
+        `Товар: ${input.productName}`,
+        `Оценка: ${stars} (${input.rating}/5)`,
+        input.name?.trim() ? `Имя: ${input.name.trim()}` : null,
+        input.contact?.trim() ? `Контакт: ${input.contact.trim()}` : null,
+        "",
+        preview,
+        "",
+        input.ipAddress ? `IP: ${input.ipAddress}` : null,
+        `Модерация: ${siteUrl}/reviews`,
+      ]
+        .filter((line) => line !== null)
+        .join("\n"),
+    ),
+    "review",
+  );
+}
+
 /** Ручная публикация объявления маркет-ботом (kupipro77 / рабочая группа). */
 export function buildMarketListingCaption(
   product: {

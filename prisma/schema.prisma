@@ -43,6 +43,7 @@ model Product {
   receipts         StockReceipt[]
   priceHistory     PriceHistory[]
   feedbackMessages FeedbackMessage[]
+  reviews          ProductReview[]
   categories       ProductCategory[]
   buyClicks        ProductBuyClick[]
   holds            ProductHold[]
@@ -378,6 +379,26 @@ model FeedbackMessage {
   @@index([createdAt])
   @@index([read])
   @@index([productId])
+}
+
+/// Отзыв покупателя на товар витрины. На витрину — только status=approved.
+model ProductReview {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// 1…5
+  rating      Int
+  comment     String    @default("")
+  name        String?
+  contact     String?
+  ipAddress   String?
+  /// pending | approved | rejected
+  status      String    @default("pending")
+  createdAt   DateTime  @default(now())
+  moderatedAt DateTime?
+
+  @@index([productId, status, createdAt])
+  @@index([status, createdAt])
 }
 
 model SecurityEvent {
