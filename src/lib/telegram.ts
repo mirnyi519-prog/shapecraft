@@ -308,10 +308,14 @@ export function huntingExtraChatIds(): string[] {
 /**
  * Текст в Telegram. У канала «hunting» рассылка уходит в основной чат и во все TELEGRAM_HUNTING_EXTRA_CHAT_IDS.
  */
+export type TelegramInlineKeyboard = {
+  inline_keyboard: Array<Array<{ text: string; callback_data: string }>>;
+};
+
 export async function sendTelegramMessage(
   text: string,
   channel: TelegramChannel = "ops",
-  options: { html?: boolean } = {},
+  options: { html?: boolean; replyMarkup?: TelegramInlineKeyboard } = {},
 ): Promise<TelegramSendResult> {
   const config = getTelegramChannelConfig(channel);
   if (!config.configured) {
@@ -320,7 +324,10 @@ export async function sendTelegramMessage(
   const main = await postTelegramText(config, config.chatId, config.threadId, text, options);
   if (channel === "hunting") {
     for (const chatId of huntingExtraChatIds().filter((id) => id !== config.chatId)) {
-      await postTelegramText(config, chatId, null, text, options);
+      await postTelegramText(config, chatId, null, text, {
+        html: options.html,
+        // кнопки модерации — только в основной служебный чат
+      });
     }
   }
   return main;
@@ -331,7 +338,7 @@ async function postTelegramText(
   chatId: string,
   threadId: number | null,
   text: string,
-  options: { html?: boolean },
+  options: { html?: boolean; replyMarkup?: TelegramInlineKeyboard },
 ): Promise<TelegramSendResult> {
   const { token, label, channel } = config;
   const result = await telegramPost(token, "sendMessage", {
@@ -340,6 +347,7 @@ async function postTelegramText(
     disable_web_page_preview: true,
     ...(options.html ? { parse_mode: "HTML" } : {}),
     ...(threadId != null ? { message_thread_id: threadId } : {}),
+    ...(options.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
   });
   if (!result.ok) {
     console.error("telegram send failed", { channel, label, error: result.error, chatId, status: result.status });
@@ -636,7 +644,20 @@ export function notifyTelegramFeedback(input: {
   );
 }
 
+/** callback_data: rv:ok:{id} / rv:no:{id} — лимит Telegram 64 байта. */
+export function reviewModerationKeyboard(reviewId: string): TelegramInlineKeyboard {
+  return {
+    inline_keyboard: [
+      [
+        { text: "✅ На витрину", callback_data: `rv:ok:${reviewId}` },
+        { text: "🙈 Скрыть", callback_data: `rv:no:${reviewId}` },
+      ],
+    ],
+  };
+}
+
 export function notifyTelegramReview(input: {
+  reviewId: string;
   rating: number;
   comment?: string | null;
   name?: string | null;
@@ -669,6 +690,8 @@ export function notifyTelegramReview(input: {
       ]
         .filter((line) => line !== null)
         .join("\n"),
+      "ops",
+      { replyMarkup: reviewModerationKeyboard(input.reviewId) },
     ),
     "review",
   );

@@ -1,6 +1,7 @@
 import { runHuntingSchedule } from "@/lib/hunting-bot";
 import { startHuntingPolling } from "@/lib/hunting-polling";
 import { startMarketPolling } from "@/lib/market-polling";
+import { startOpsPolling } from "@/lib/ops-polling";
 import { runRetentionIfDue } from "@/lib/retention";
 
 const TICK_MS = 30 * 60_000;
@@ -15,6 +16,7 @@ export function startHuntingScheduler() {
   }
   startHuntingPolling();
   startMarketPolling();
+  startOpsPolling();
   let busy = false;
   const tick = () => {
     if (busy) {

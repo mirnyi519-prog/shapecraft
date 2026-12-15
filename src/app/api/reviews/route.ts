@@ -157,6 +157,7 @@ export async function POST(request: NextRequest) {
     });
 
     notifyTelegramReview({
+      reviewId: created.id,
       rating,
       comment,
       name,
