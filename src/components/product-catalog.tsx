@@ -8,7 +8,7 @@ import { FeedbackModal } from "@/components/feedback-modal";
 import { ModalCloseButton } from "@/components/modal-close-button";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductPhoto } from "@/components/product-photo";
-import { ProductReviews } from "@/components/product-reviews";
+import { ProductReviewsSummary } from "@/components/product-reviews";
 import { ProductSpecsBlock } from "@/components/product-specs-block";
 import { ReviewModal } from "@/components/review-modal";
 import { Badge, Button, Card, chromeTab } from "@/components/ui";
@@ -541,73 +541,68 @@ export function ProductCatalog({
             </div>
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3 sm:overflow-hidden sm:px-5 sm:py-4">
                 <div>
                   <h2
                     id="product-dialog-title"
-                    className="text-2xl font-bold tracking-tight sm:text-3xl"
+                    className="text-xl font-bold tracking-tight sm:text-2xl"
                   >
                     {selected.name}
                   </h2>
                   {selected.categories.length > 0 ? (
-                    <p className="mt-2 text-sm text-[var(--muted)]">
+                    <p className="mt-1 line-clamp-1 text-sm text-[var(--muted)]">
                       {selected.categories
                         .map((category) => category.name)
                         .join(" · ")}
                     </p>
                   ) : null}
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     {priced ? (
-                      <p className="text-2xl font-bold text-[var(--brand)]">
+                      <p className="text-xl font-bold text-[var(--brand)] sm:text-2xl">
                         {formatRub(selected.listPrice as number)}
                       </p>
                     ) : (
-                      <p className="text-lg font-semibold text-red-700">
+                      <p className="text-base font-semibold text-red-700">
                         Цена уточняется
                       </p>
                     )}
-                  <Badge
-                    tone={
-                      availableStockOf(selected) === 0
-                        ? isFullyHeld(selected) || selected.zeroStockMode !== "soon"
-                          ? "warning"
-                          : "neutral"
-                        : availableStockOf(selected) <= 2
-                          ? "neutral"
-                          : "success"
-                    }
-                  >
+                    <Badge
+                      tone={
+                        availableStockOf(selected) === 0
+                          ? isFullyHeld(selected) || selected.zeroStockMode !== "soon"
+                            ? "warning"
+                            : "neutral"
+                          : availableStockOf(selected) <= 2
+                            ? "neutral"
+                            : "success"
+                      }
+                    >
                       {stockBadgeLabel(selected)}
                     </Badge>
                   </div>
                 </div>
 
+                <ProductReviewsSummary
+                  productId={selected.id}
+                  refreshKey={reviewsRefreshKey}
+                  onWrite={() => setReviewOpen(true)}
+                />
+
                 {selected.description ? (
-                  <p className="whitespace-pre-wrap text-[var(--text)] leading-relaxed">
+                  <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-snug text-[var(--text)] sm:line-clamp-4">
                     {selected.description}
                   </p>
                 ) : null}
 
                 {hasProductSpecs(selected) ? (
-                  <div>
-                    <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
-                      Вес и габариты
-                    </h3>
-                    <ProductSpecsBlock product={selected} />
-                  </div>
+                  <ProductSpecsBlock product={selected} compact />
                 ) : null}
-
-                <ProductReviews
-                  productId={selected.id}
-                  refreshKey={reviewsRefreshKey}
-                  onWrite={() => setReviewOpen(true)}
-                />
               </div>
 
-              <div className="shrink-0 space-y-2 border-t border-[var(--border)] bg-white/95 p-4 backdrop-blur">
+              <div className="shrink-0 space-y-2 border-t border-[var(--border)] bg-white/95 p-3 backdrop-blur sm:p-4">
                 <Button
                   type="button"
-                  className="min-h-12 w-full text-base"
+                  className="min-h-11 w-full text-base sm:min-h-12"
                   onClick={() => {
                     if (inStock) {
                       void handleBuyClick();
@@ -618,11 +613,11 @@ export function ProductCatalog({
                 >
                   {ctaLabel}
                 </Button>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <Button
                     type="button"
                     variant="secondary"
-                    className="min-h-11 flex-1"
+                    className="min-h-10 !px-2 text-sm sm:min-h-11"
                     onClick={() => void handleCopyLink()}
                   >
                     {linkCopied ? "Скопировано" : "Ссылка"}
@@ -630,10 +625,18 @@ export function ProductCatalog({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="min-h-11 flex-1"
+                    className="min-h-10 !px-2 text-sm sm:min-h-11"
+                    onClick={() => setReviewOpen(true)}
+                  >
+                    Отзыв
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="min-h-10 !px-2 text-sm sm:min-h-11"
                     onClick={() => setFeedbackOpen(true)}
                   >
-                    Написать нам
+                    Написать
                   </Button>
                 </div>
               </div>

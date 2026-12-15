@@ -15,8 +15,16 @@ export function ProductSpecsBlock({
 
   const lines = getProductSpecLines(product);
 
+  if (compact) {
+    return (
+      <p className="text-sm text-[var(--muted)]">
+        {lines.map((line) => `${line.label}: ${line.value}`).join(" · ")}
+      </p>
+    );
+  }
+
   return (
-    <dl className={`grid gap-2 ${compact ? "text-sm" : ""}`}>
+    <dl className="grid gap-2">
       {lines.map((line) => (
         <div
           key={line.label}
