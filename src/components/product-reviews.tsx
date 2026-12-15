@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ModalCloseButton } from "@/components/modal-close-button";
 import { Button } from "@/components/ui";
 import { useScrollLock } from "@/hooks/use-scroll-lock";
-import { formatDateTime } from "@/lib/calculations";
+import { formatDate } from "@/lib/calculations";
 import {
   starsLabel,
   type PublicReview,
@@ -166,7 +166,7 @@ function ReviewsListModal({
                   {starsLabel(review.rating)}
                 </span>
                 <span className="text-xs text-[var(--muted)]">
-                  {formatDateTime(review.createdAt)}
+                  {formatDate(review.createdAt)}
                 </span>
               </div>
               {review.name ? (

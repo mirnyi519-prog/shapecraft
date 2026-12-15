@@ -124,8 +124,20 @@ const PRODUCTS: Array<{ match: string; reviews: ReviewDraft[] }> = [
   },
 ];
 
-function daysAgo(n: number): Date {
-  return new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+/** Разнести по ~4 месяцам: разные дни и часы, без «все в одну минуту». */
+function reviewStamp(productIndex: number, reviewIndex: number, totalForProduct: number): Date {
+  // шаг по «глобальному» порядковому номеру отзыва
+  const ordinal = productIndex * 11 + reviewIndex * 3 + (productIndex % 5);
+  const dayOffset = 4 + ordinal * 2 + (reviewIndex * 5) % 7; // ~4…90+ дней назад
+  const hour = 10 + ((productIndex * 3 + reviewIndex * 5) % 11); // 10–20
+  const minute = (productIndex * 17 + reviewIndex * 13) % 60;
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - dayOffset);
+  date.setHours(hour, minute, (reviewIndex * 7) % 50, 0);
+  // чуть разъехать внутри одного товара
+  date.setMinutes(date.getMinutes() + reviewIndex * 11 + totalForProduct);
+  return date;
 }
 
 async function findSouvenir(match: string) {
@@ -193,6 +205,8 @@ export async function seedDemoReviews(options?: {
       if (review.name) {
         namesUsed.add(review.name);
       }
+      const createdAt = reviewStamp(index, i, item.reviews.length);
+      const moderatedAt = new Date(createdAt.getTime() + (2 + (i % 5)) * 60 * 60 * 1000);
       await prisma.productReview.create({
         data: {
           productId: product.id,
@@ -201,8 +215,8 @@ export async function seedDemoReviews(options?: {
           name: review.name,
           status: "approved",
           ipAddress: DEMO_REVIEW_IP,
-          moderatedAt: daysAgo(index + i),
-          createdAt: daysAgo(index + i + 1),
+          createdAt,
+          moderatedAt,
         },
       });
       reviewsCreated += 1;

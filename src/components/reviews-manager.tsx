@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, chromeTab } from "@/components/ui";
-import { formatDateTime } from "@/lib/calculations";
+import { formatDate } from "@/lib/calculations";
 import {
   reviewCardClass,
   reviewStatusLabel,
@@ -178,7 +178,7 @@ export function ReviewsManager({
                     {item.productName}
                   </Link>
                   <p className="mt-1 text-sm text-[var(--muted)]">
-                    {formatDateTime(item.createdAt)}
+                    {formatDate(item.createdAt)}
                     {item.name ? ` · ${item.name}` : ""}
                     {item.contact ? ` · ${item.contact}` : ""}
                   </p>
