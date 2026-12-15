@@ -120,12 +120,13 @@ export function Badge({
   tone = "neutral",
 }: {
   children: React.ReactNode;
-  tone?: "neutral" | "success" | "warning";
+  tone?: "neutral" | "success" | "warning" | "gold";
 }) {
   const styles = {
     neutral: "bg-white text-[var(--text)] ring-1 ring-black/10",
     success: "bg-green-100 text-green-800 ring-1 ring-green-200/80",
     warning: "bg-amber-100 text-amber-800 ring-1 ring-amber-200/80",
+    gold: "bg-[#fff0b8] text-[#8a6800] ring-1 ring-[#e0c04a]/80",
   };
 
   return (

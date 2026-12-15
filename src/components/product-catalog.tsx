@@ -141,7 +141,7 @@ function ProductCard({
           />
           {product.ratingAverage != null && (product.ratingCount ?? 0) > 0 ? (
             <span className="absolute left-3 top-3 z-20 drop-shadow-md">
-              <Badge tone="neutral">
+              <Badge tone="gold">
                 ★ {product.ratingAverage.toFixed(1)}
               </Badge>
             </span>
