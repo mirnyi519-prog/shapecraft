@@ -55,6 +55,9 @@ export type CatalogProduct = {
   createdAt?: string;
   viewCount?: number;
   costPrice?: number;
+  /** Средняя оценка по одобренным отзывам; null — отзывов нет. */
+  ratingAverage?: number | null;
+  ratingCount?: number;
   categories: CatalogCategory[];
 };
 
@@ -115,6 +118,8 @@ function mapProduct(product: DbProduct): CatalogProduct {
     depthMm: product.depthMm,
     createdAt: product.createdAt?.toISOString(),
     viewCount: product.viewCount,
+    ratingAverage: null,
+    ratingCount: 0,
     categories: product.categories
       .map((item) => item.category)
       .filter((category) => category.active)
@@ -198,17 +203,42 @@ async function withAvailableStock(
   products: CatalogProduct[],
 ): Promise<CatalogProduct[]> {
   const ids = products.map((item) => item.id);
-  const [held, reserved] = await Promise.all([
+  const [held, reserved, ratings] = await Promise.all([
     heldQuantityByProduct(ids),
     reservedQuantityByProduct(ids),
+    ids.length === 0
+      ? Promise.resolve([])
+      : prisma.productReview.groupBy({
+          by: ["productId"],
+          where: { productId: { in: ids }, status: "approved" },
+          _avg: { rating: true },
+          _count: { _all: true },
+        }),
   ]);
-  return products.map((product) => ({
-    ...product,
-    availableStock: Math.max(
-      0,
-      product.stock - (held.get(product.id) ?? 0) - (reserved.get(product.id) ?? 0),
-    ),
-  }));
+  const ratingMap = new Map(
+    ratings.map((row) => [
+      row.productId,
+      {
+        average:
+          row._avg.rating != null
+            ? Math.round(row._avg.rating * 10) / 10
+            : null,
+        count: row._count._all,
+      },
+    ]),
+  );
+  return products.map((product) => {
+    const rating = ratingMap.get(product.id);
+    return {
+      ...product,
+      availableStock: Math.max(
+        0,
+        product.stock - (held.get(product.id) ?? 0) - (reserved.get(product.id) ?? 0),
+      ),
+      ratingAverage: rating?.average ?? null,
+      ratingCount: rating?.count ?? 0,
+    };
+  });
 }
 
 export async function getActiveCatalogProducts(

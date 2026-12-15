@@ -124,20 +124,18 @@ const PRODUCTS: Array<{ match: string; reviews: ReviewDraft[] }> = [
   },
 ];
 
-/** Разнести по ~4 месяцам: разные дни и часы, без «все в одну минуту». */
+/**
+ * Только декабрь 2026 (сайт ещё не существовал раньше).
+ * Разные дни 1–15 и часы — без «все в одну минуту».
+ */
 function reviewStamp(productIndex: number, reviewIndex: number, totalForProduct: number): Date {
-  // шаг по «глобальному» порядковому номеру отзыва
-  const ordinal = productIndex * 11 + reviewIndex * 3 + (productIndex % 5);
-  const dayOffset = 4 + ordinal * 2 + (reviewIndex * 5) % 7; // ~4…90+ дней назад
+  const ordinal = productIndex * 7 + reviewIndex * 3 + (productIndex % 4);
+  const day = 1 + (ordinal % 15); // 1…15 декабря
   const hour = 10 + ((productIndex * 3 + reviewIndex * 5) % 11); // 10–20
-  const minute = (productIndex * 17 + reviewIndex * 13) % 60;
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() - dayOffset);
-  date.setHours(hour, minute, (reviewIndex * 7) % 50, 0);
-  // чуть разъехать внутри одного товара
-  date.setMinutes(date.getMinutes() + reviewIndex * 11 + totalForProduct);
-  return date;
+  const minute =
+    ((productIndex * 17 + reviewIndex * 13) % 60) + reviewIndex * 2 + (totalForProduct % 5);
+  const second = (reviewIndex * 7 + totalForProduct) % 50;
+  return new Date(2026, 11, day, hour, minute % 60, second, 0);
 }
 
 async function findSouvenir(match: string) {
