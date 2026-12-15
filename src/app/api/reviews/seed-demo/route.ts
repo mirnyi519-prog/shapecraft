@@ -11,7 +11,8 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json().catch(() => null)) as { force?: boolean } | null;
-    const result = await seedDemoReviews({ force: Boolean(body?.force) || true });
+    // По умолчанию force; явный false — только обновить даты уже залитых демо.
+    const result = await seedDemoReviews({ force: body?.force ?? true });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {

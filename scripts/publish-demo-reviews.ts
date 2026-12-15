@@ -18,7 +18,8 @@ async function main() {
       Authorization: `Bearer ${secret}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ force: true }),
+    // false: только пересчитать даты уже залитых демо (после правок stamp).
+    body: JSON.stringify({ force: false }),
   });
   const data = await response.json().catch(() => null);
   console.log(response.status, JSON.stringify(data, null, 2));
