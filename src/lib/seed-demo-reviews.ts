@@ -176,10 +176,37 @@ export async function seedDemoReviews(options?: {
   const existing = await prisma.productReview.count({
     where: { ipAddress: DEMO_REVIEW_IP },
   });
+
+  // Уже залиты — только разнести даты (без пересоздания текстов).
   if (existing > 0 && !options?.force) {
+    const rows = await prisma.productReview.findMany({
+      where: { ipAddress: DEMO_REVIEW_IP },
+      select: { id: true, productId: true },
+      orderBy: { id: "asc" },
+    });
+    const byProduct = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = byProduct.get(row.productId) ?? [];
+      list.push(row.id);
+      byProduct.set(row.productId, list);
+    }
+    let productIndex = 0;
+    for (const ids of byProduct.values()) {
+      for (const [i, id] of ids.entries()) {
+        const createdAt = reviewStamp(productIndex, i, ids.length);
+        const moderatedAt = new Date(
+          createdAt.getTime() + (2 + (i % 5)) * 60 * 60 * 1000,
+        );
+        await prisma.productReview.update({
+          where: { id },
+          data: { createdAt, moderatedAt },
+        });
+      }
+      productIndex += 1;
+    }
     return {
-      productsHit: 0,
-      reviewsCreated: 0,
+      productsHit: byProduct.size,
+      reviewsCreated: rows.length,
       missing: [],
       names: [...NAMES],
       skipped: true,
