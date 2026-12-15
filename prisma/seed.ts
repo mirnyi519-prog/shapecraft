@@ -193,6 +193,20 @@ async function main() {
     },
   });
 
+  try {
+    const { seedDemoReviews } = await import("../src/lib/seed-demo-reviews");
+    const reviews = await seedDemoReviews();
+    console.log(
+      `Demo reviews: ${reviews.reviewsCreated} на ${reviews.productsHit} товарах` +
+        (reviews.missing.length ? `; не найдены: ${reviews.missing.join(", ")}` : ""),
+    );
+  } catch (error) {
+    console.warn(
+      "Demo reviews skipped:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+
   console.log("Seed complete");
   console.log(`Admin: ${adminLogin} / ${adminPassword}`);
   console.log(`Partner: ${partnerLogin} / ${partnerPassword}`);
