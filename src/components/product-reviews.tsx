@@ -11,7 +11,9 @@ import {
   type ReviewSummary,
 } from "@/lib/reviews";
 
-/** Компактная строка в карточке товара — без длинного списка. */
+const PREVIEW_COUNT = 2;
+
+/** Сводка и тексты одобренных отзывов прямо в карточке товара. */
 export function ProductReviewsSummary({
   productId,
   refreshKey = 0,
@@ -52,34 +54,51 @@ export function ProductReviewsSummary({
   }, [productId, refreshKey]);
 
   const hasReviews = summary.count > 0 && summary.average != null;
+  const preview = reviews.slice(0, PREVIEW_COUNT);
+  const hiddenCount = Math.max(0, reviews.length - preview.length);
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        {hasReviews ? (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          {hasReviews ? (
+            <p className="inline-flex items-center gap-1.5 font-medium text-[#8a6800]">
+              <span aria-hidden>{starsLabel(Math.round(summary.average!))}</span>
+              <span>{summary.average!.toFixed(1)}</span>
+              <span className="font-normal text-[var(--muted)]">
+                · {summary.count} {reviewWord(summary.count)}
+              </span>
+            </p>
+          ) : (
+            <span className="text-[var(--muted)]">
+              {loading ? "Отзывы…" : "Отзывов пока нет"}
+            </span>
+          )}
           <button
             type="button"
-            onClick={() => setListOpen(true)}
-            className="inline-flex items-center gap-1.5 font-medium text-[var(--brand)] hover:underline"
+            onClick={onWrite}
+            className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
           >
-            <span aria-hidden>{starsLabel(Math.round(summary.average!))}</span>
-            <span>{summary.average!.toFixed(1)}</span>
-            <span className="font-normal text-[var(--muted)]">
-              · {summary.count} {reviewWord(summary.count)}
-            </span>
+            Оставить отзыв
           </button>
-        ) : (
-          <span className="text-[var(--muted)]">
-            {loading ? "Отзывы…" : "Отзывов пока нет"}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={onWrite}
-          className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
-        >
-          Оставить отзыв
-        </button>
+        </div>
+
+        {preview.length > 0 ? (
+          <div className="space-y-2">
+            {preview.map((review) => (
+              <ReviewCard key={review.id} review={review} />
+            ))}
+            {hiddenCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setListOpen(true)}
+                className="text-sm font-medium text-[var(--brand)] hover:underline"
+              >
+                Все {summary.count} {reviewWord(summary.count)}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <ReviewsListModal
@@ -93,6 +112,31 @@ export function ProductReviewsSummary({
         }}
       />
     </>
+  );
+}
+
+function ReviewCard({ review }: { review: PublicReview }) {
+  return (
+    <article className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[#8a6800]" aria-label={`${review.rating} из 5`}>
+          {starsLabel(review.rating)}
+        </span>
+        <span className="text-xs text-[var(--muted)]">
+          {formatDate(review.createdAt)}
+        </span>
+      </div>
+      {review.name ? (
+        <p className="mt-1 text-sm font-medium">{review.name}</p>
+      ) : null}
+      {review.comment ? (
+        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
+          {review.comment}
+        </p>
+      ) : (
+        <p className="mt-1 text-sm text-[var(--muted)]">Без комментария</p>
+      )}
+    </article>
   );
 }
 
@@ -157,29 +201,7 @@ function ReviewsListModal({
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
           {reviews.map((review) => (
-            <article
-              key={review.id}
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[var(--brand)]" aria-label={`${review.rating} из 5`}>
-                  {starsLabel(review.rating)}
-                </span>
-                <span className="text-xs text-[var(--muted)]">
-                  {formatDate(review.createdAt)}
-                </span>
-              </div>
-              {review.name ? (
-                <p className="mt-1 text-sm font-medium">{review.name}</p>
-              ) : null}
-              {review.comment ? (
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
-                  {review.comment}
-                </p>
-              ) : (
-                <p className="mt-1 text-sm text-[var(--muted)]">Без комментария</p>
-              )}
-            </article>
+            <ReviewCard key={review.id} review={review} />
           ))}
         </div>
         <div className="border-t border-[var(--border)] p-3">

@@ -548,7 +548,7 @@ export function ProductCatalog({
             </div>
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3 sm:overflow-hidden sm:px-5 sm:py-4">
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4">
                 <div>
                   <h2
                     id="product-dialog-title"

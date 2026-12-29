@@ -71,7 +71,7 @@ body {
 @media (min-width: 640px) {
   .product-dialog-sheet {
     flex-direction: row !important;
-    max-height: min(82vh, 30rem) !important;
+    max-height: min(88vh, 38rem) !important;
     max-width: min(52rem, 100%) !important;
     border-radius: 1.5rem !important;
     align-items: stretch;
