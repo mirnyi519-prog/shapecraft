@@ -589,12 +589,6 @@ export function ProductCatalog({
                   </div>
                 </div>
 
-                <ProductReviewsSummary
-                  productId={selected.id}
-                  refreshKey={reviewsRefreshKey}
-                  onWrite={() => setReviewOpen(true)}
-                />
-
                 {selected.description ? (
                   <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-snug text-[var(--text)] sm:line-clamp-4">
                     {selected.description}
@@ -604,6 +598,12 @@ export function ProductCatalog({
                 {hasProductSpecs(selected) ? (
                   <ProductSpecsBlock product={selected} compact />
                 ) : null}
+
+                <ProductReviewsSummary
+                  productId={selected.id}
+                  refreshKey={reviewsRefreshKey}
+                  onWrite={() => setReviewOpen(true)}
+                />
               </div>
 
               <div className="shrink-0 space-y-2 border-t border-[var(--border)] bg-white/95 p-3 backdrop-blur sm:p-4">
